@@ -1,5 +1,8 @@
 ![MCP for After Effects](https://raw.githubusercontent.com/kumoproductions/mcp-aftereffects/main/assets/ogp.png)
 
+> [!WARNING]
+> **LabXchange fork:** install and configure this server only as described in the English [README.md](./README.md#labxchange-fork-install-and-safe-configuration). The `npx @kumoproductions/mcp-aftereffects` commands below install the upstream package without this fork's dependency pins.
+
 # mcp-aftereffects
 
 [English](./README.md) | 日本語

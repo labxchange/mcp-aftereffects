@@ -2,7 +2,7 @@
 
 # mcp-aftereffects
 
-[![CI](https://github.com/kumoproductions/mcp-aftereffects/actions/workflows/ci.yml/badge.svg)](https://github.com/kumoproductions/mcp-aftereffects/actions/workflows/ci.yml)
+[![CI](https://github.com/labxchange/mcp-aftereffects/actions/workflows/ci.yml/badge.svg)](https://github.com/labxchange/mcp-aftereffects/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D24-informational)](package.json)
 [![After Effects](https://img.shields.io/badge/After%20Effects-2024%E2%80%932026-informational)](https://www.adobe.com/products/aftereffects.html)
@@ -12,58 +12,42 @@ English | [日本語](./README.ja.md)
 
 ## LabXchange fork: install and safe configuration
 
-This is the LabXchange fork of [kumoproductions/mcp-aftereffects](https://github.com/kumoproductions/mcp-aftereffects). Install it from this repository, not from npm.
+This is the LabXchange fork of [kumoproductions/mcp-aftereffects](https://github.com/kumoproductions/mcp-aftereffects). Its package is `@labxchange/mcp-aftereffects`. It is distributed only as a tarball on this repository's [GitHub Releases](https://github.com/labxchange/mcp-aftereffects/releases). It is not on npm.
 
 > [!WARNING]
-> **Do not use `npx -y @kumoproductions/mcp-aftereffects`.** That command installs the upstream package from npm. npm ignores a published package's `package-lock.json`, so the dependency pins in this fork do not apply. Use the steps below.
+> **Do not install the server by package name.** Do not run `npx @kumoproductions/mcp-aftereffects` or `npx @labxchange/mcp-aftereffects`. The first installs the upstream package without this fork's pins. The second asks npm for a name this fork never publishes, so npm could install a package that someone else registered under it. Always use the release URL below.
 
 ### What this fork changes
 
-- Every direct dependency in `package.json` is pinned to an exact version. CI fails if a version range comes back (`scripts/check-exact-deps.mjs`).
-- `package-lock.json` pins every package, direct and transitive, with a sha512 integrity hash. `npm ci` refuses a download that does not match.
-- `.npmrc` sets `save-exact=true`, so `npm install <pkg>` writes an exact version.
+- Every direct dependency is pinned to an exact version. CI fails if a version range comes back (`scripts/check-exact-deps.mjs`).
+- Each release tarball carries `npm-shrinkwrap.json`. This lockfile pins every package, direct and transitive, with a sha512 integrity hash. npm obeys it when it installs the tarball and refuses a download that does not match. npm ignores `package-lock.json` in an installed package, which is why the release uses a shrinkwrap.
+- `package.json` is marked `"private": true`, so `npm publish` refuses to run.
+- Install hints print the local `node "<path>/dist/index.js" install-agent` command, never an npm package name.
 
 ### Install
 
-You need Node.js 24 or higher and git. Use a released tag, never `main`.
+You need Node.js 24 or higher. Pick a release from the [releases page](https://github.com/labxchange/mcp-aftereffects/releases). The examples use `v0.3.2-lx.1`. The tarball URL for it is:
 
-1. Clone the fork at the release tag:
-
-```bash
-git clone --branch v0.3.2-lx.1 --depth 1 https://github.com/labxchange/mcp-aftereffects.git ~/mcp-aftereffects
+```text
+https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz
 ```
 
-2. Install the exact locked packages. `--ignore-scripts` stops install scripts in dependencies from running:
+`npx` downloads the tarball the first time the client starts the server, installs the pinned dependencies, and keeps them in its cache.
 
-```bash
-cd ~/mcp-aftereffects
-npm ci --ignore-scripts
-```
+#### Claude Desktop
 
-3. Build the server:
-
-```bash
-npm run build
-```
-
-4. Get the absolute path to the built server. You need it for the configuration below:
-
-```bash
-echo "$PWD/dist/index.js"
-```
-
-On Windows, the path looks like `C:\Users\<you>\mcp-aftereffects\dist\index.js`. Write it with forward slashes or doubled backslashes in JSON.
-
-### Configure Claude Desktop
-
-Add this to the Claude Desktop MCP configuration file. Replace the path with the path from step 4:
+Add this to the Claude Desktop MCP configuration file:
 
 ```json
 {
   "mcpServers": {
     "aftereffects": {
-      "command": "node",
-      "args": ["/Users/<you>/mcp-aftereffects/dist/index.js"],
+      "command": "npx",
+      "args": [
+        "-y",
+        "--package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz",
+        "mcp-aftereffects"
+      ],
       "env": {
         "AE_MCP_ENABLE_EVAL": "0",
         "AE_MCP_ALLOW_CATEGORIES": "batch,comp,effect,egp,expression,font,footage,item,keyframe,layer,marker,mask,project,property,render,shape,text,timeline,transform,viewer"
@@ -73,16 +57,24 @@ Add this to the Claude Desktop MCP configuration file. Replace the path with the
 }
 ```
 
-### Configure Claude Code
+#### Claude Code
 
-Claude Code can use the server too. Run this once, with the path from step 4:
+Claude Code can use the server too. Run this once:
 
 ```bash
 claude mcp add aftereffects \
   -e AE_MCP_ENABLE_EVAL=0 \
   -e AE_MCP_ALLOW_CATEGORIES=batch,comp,effect,egp,expression,font,footage,item,keyframe,layer,marker,mask,project,property,render,shape,text,timeline,transform,viewer \
-  -- node /Users/<you>/mcp-aftereffects/dist/index.js
+  -- npx -y --package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz mcp-aftereffects
 ```
+
+#### Stricter option: check the checksum first
+
+Each release also has a `SHA256SUMS` file. To install only a tarball whose checksum you checked:
+
+1. Download the tarball and `SHA256SUMS` from the release into one folder.
+2. In that folder, run `shasum -a 256 -c SHA256SUMS` (macOS) or `sha256sum -c SHA256SUMS` (Linux). It must print `OK`.
+3. In the configuration, use `--package=file:/full/path/to/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz` in place of the URL.
 
 ### What the two settings do
 
@@ -101,16 +93,20 @@ Add a category back only for a task that needs it, and remove it again afterward
 > [!IMPORTANT]
 > **What the allowlist does not cover.** It applies only to operations sent through `ae_do` and `batch.run`. The dedicated tools `ae_save_project`, `ae_project_import_json`, `ae_project_export_json` and `ae_render_frame` stay available. The last two write files to any path the AI gives, except the IPC mailbox. The `project`, `footage` and `render` categories can also open, import and write files. For audit-only work, set `AE_MCP_READONLY=1` as well: it blocks every change to the project.
 
-### Update the fork
+### Release a new version (maintainers)
 
-Each update goes through a reviewed pull request.
+Each update goes through a reviewed pull request. The release workflow (`.github/workflows/release.yml`) builds the tarball only from a tag on a commit that is on `main`.
+
+Before the first release, turn on **Settings → General → Releases → Enable release immutability** in this repository. After a release is published, nobody can then replace its files or move its tag.
 
 1. Create a branch from `main`.
 2. Merge the upstream tag you want, or change one dependency with `npm install <pkg>@<exact-version>`.
 3. Read the diff of `package.json` and `package-lock.json`. Check every changed version and `resolved` URL.
-4. Run `npm ci --ignore-scripts`, `npm run build`, `npm test` and `npm audit --omit=dev`.
-5. Open a pull request. After review and merge, create a new tag such as `v0.3.3-lx.1`.
-6. Tell developers to fetch the new tag and repeat the install steps.
+4. Set the new version, for example `0.3.3-lx.1`, in `package.json`, `package-lock.json` and `server.json`. Add its section to `CHANGELOG.md`. The release notes come from that section.
+5. Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `npm audit --omit=dev`.
+6. Open a pull request and merge it after review.
+7. Push the tag on the merged commit: `git tag v0.3.3-lx.1 <merged-commit> && git push origin v0.3.3-lx.1`.
+8. Wait for the Release workflow to finish. Then give developers the new tarball URL.
 
 An MCP server that enables AI to control Adobe After Effects.
 
@@ -185,6 +181,8 @@ and allow your MCP client or terminal to control After Effects.
 
 ## Quick Start
 
+For LabXchange, use the configuration in [LabXchange fork: install and safe configuration](#labxchange-fork-install-and-safe-configuration). It adds the safety settings that this section leaves out.
+
 No installation is required on the After Effects side as long as you run one After Effects at a time.
 
 First, launch After Effects and open the project you wish to operate on.
@@ -194,7 +192,7 @@ Next, register mcp-aftereffects with your MCP client.
 ### Claude Code
 
 ```bash
-claude mcp add aftereffects -- npx -y @kumoproductions/mcp-aftereffects
+claude mcp add aftereffects -- npx -y --package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz mcp-aftereffects
 ```
 
 ### Claude Desktop
@@ -206,7 +204,11 @@ Add the following to your MCP configuration file:
   "mcpServers": {
     "aftereffects": {
       "command": "npx",
-      "args": ["-y", "@kumoproductions/mcp-aftereffects"]
+      "args": [
+        "-y",
+        "--package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz",
+        "mcp-aftereffects"
+      ]
     }
   }
 }
@@ -225,7 +227,11 @@ Add the following to your MCP client configuration:
   "mcpServers": {
     "aftereffects": {
       "command": "npx",
-      "args": ["-y", "@kumoproductions/mcp-aftereffects"],
+      "args": [
+        "-y",
+        "--package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz",
+        "mcp-aftereffects"
+      ],
       "env": {
         "AE_MCP_READONLY": "1"
       }
@@ -259,7 +265,7 @@ For example, you can limit permissions to only keyframe-related operations depen
 After Effects can run several copies at once (`AfterFX.exe -m`), each with its own project. Out of the box the server reaches only the first, normally started copy: instances started with `-m` never receive the scripts it launches. To drive them, install the resident agent once:
 
 ```bash
-npx @kumoproductions/mcp-aftereffects install-agent
+npx -y --package=https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz mcp-aftereffects install-agent
 ```
 
 This drops a small startup script into After Effects' user-level `Scripts/Startup` folder (no admin rights needed; run it again after an After Effects update). From the next launch on, every instance — including `-m` ones — serves a mailbox of its own, and the server picks which instance to talk to:
@@ -317,9 +323,9 @@ Use this feature only for advanced processing that cannot be achieved through re
 ## Official Releases
 
 > [!NOTE]
-> **Official releases are distributed only through npm and GitHub Releases.**
+> **LabXchange releases are distributed only through [GitHub Releases on labxchange/mcp-aftereffects](https://github.com/labxchange/mcp-aftereffects/releases).**
 >
-> Please exercise caution if obtaining packages claiming to be `@kumoproductions/mcp-aftereffects` or files claiming to be this server from any other location.
+> They are not on npm. Do not trust a package named `@labxchange/mcp-aftereffects` on any registry, or files that claim to be this server from any other location.
 
 ## Troubleshooting
 
