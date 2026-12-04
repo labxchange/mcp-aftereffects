@@ -27,6 +27,7 @@ import {
   resolveAfterFxPath,
   responsePathFor,
   runtimeDirWarnings,
+  INSTALL_AGENT_COMMAND,
 } from "../config.js";
 import type { AeErrorCode } from "../errors.js";
 import type { AeTransport, EvalRequest, EvalResult } from "./AeTransport.js";
@@ -620,7 +621,7 @@ export class FileIpcTransport implements AeTransport {
         durationMs: Date.now() - started,
         hint:
           "Either drive one After Effects started WITHOUT -m, or set up multi-instance use: " +
-          "`npx @kumoproductions/mcp-aftereffects install-agent`, restart After Effects, and set AE_MCP_INSTANCE " +
+          `\`${INSTALL_AGENT_COMMAND}\`, restart After Effects, and set AE_MCP_INSTANCE ` +
           "to the instance to address (see README, 'Multiple After Effects instances').",
       },
     );

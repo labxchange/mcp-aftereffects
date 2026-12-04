@@ -9,7 +9,7 @@ Thanks for your interest. This project connects Adobe After Effects to MCP clien
 - **Git** with `core.autocrlf` unset or set to `input` (repo enforces LF via `.gitattributes`)
 
 ```bash
-git clone https://github.com/kumoproductions/mcp-aftereffects.git
+git clone https://github.com/labxchange/mcp-aftereffects.git
 cd mcp-aftereffects
 npm install        # also runs `lefthook install`
 npm run build

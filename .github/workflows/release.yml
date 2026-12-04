@@ -1,220 +1,140 @@
 name: Release
 
+# Builds the LabXchange release tarball and attaches it to a GitHub Release.
+# Nothing is published to npm, the MCP Registry or GitHub Packages: the package
+# is private, and developers install the tarball from the release.
+#
+# Release a version:
+#   1. Set the same version in package.json, package-lock.json and server.json
+#      (for example 0.3.2-lx.2), and add its CHANGELOG.md section.
+#   2. Merge that change to main through a reviewed pull request.
+#   3. Push the tag `v<version>` on the merged commit.
+
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*-lx.*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
-    name: Verify before publish
+    name: Verify before release
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
+      # Full history, so the main-ancestry check below can see the merge.
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # No dependency cache in the release path: a poisoned cache entry would
+      # otherwise flow straight into the shipped tarball.
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      # Gate the whole release on the same quality bar as CI, so tagging a
-      # broken or unreviewed commit can't ship it to npm irrevocably.
-      - name: Check (typecheck / lint / format / docs drift)
-        run: npm run check
-      - name: Test (vitest — e2e suites self-skip without After Effects)
-        run: npm test
 
-  github-release:
-    name: Create GitHub Release
-    needs: verify
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "release ${GITHUB_REF_NAME} already exists — skipping"
-          else
-            gh release create "${GITHUB_REF_NAME}" \
-              --generate-notes \
-              --title "${GITHUB_REF_NAME}"
-          fi
-
-  npm-publish:
-    name: Publish to npm
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-          registry-url: https://registry.npmjs.org
-
-      - name: Verify tag matches package.json / server.json
+      - name: Tag matches package.json, package-lock.json and server.json
         run: |
           set -eu
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(node -p "require('./package.json').version")"
-          SRV_VERSION="$(node -p "require('./server.json').version")"
-          SRV_PKG_VERSION="$(node -p "require('./server.json').packages[0].version")"
-          for v in "$PKG_VERSION" "$SRV_VERSION" "$SRV_PKG_VERSION"; do
+          for v in \
+            "$(node -p "require('./package.json').version")" \
+            "$(node -p "require('./package-lock.json').version")" \
+            "$(node -p "require('./server.json').version")" \
+            "$(node -p "require('./server.json').packages[0].version")"; do
             if [ "$v" != "$TAG_VERSION" ]; then
-              echo "::error::version mismatch: tag=$TAG_VERSION package.json=$PKG_VERSION server.json=$SRV_VERSION packages[0]=$SRV_PKG_VERSION"
+              echo "::error::version mismatch: tag=$TAG_VERSION, found $v"
               exit 1
             fi
           done
 
-      - run: npm ci
-      - run: npm run build
-
-      - name: Verify npm CLI supports Trusted Publishing
+      - name: Tagged commit is on main
         run: |
           set -eu
-          NPM_VERSION="$(npm --version)"
-          REQUIRED="11.5.1"
-          if [ "$(printf '%s\n%s\n' "$REQUIRED" "$NPM_VERSION" | sort -V | head -n1)" != "$REQUIRED" ]; then
-            echo "::error::npm $NPM_VERSION < $REQUIRED — Trusted Publishing requires 11.5.1+"
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main. Release only reviewed, merged commits."
             exit 1
           fi
-
-      - name: Publish (Trusted Publishing via OIDC)
-        run: |
-          set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
-          if npm view "@kumoproductions/mcp-aftereffects@${VERSION}" version >/dev/null 2>&1; then
-            echo "@kumoproductions/mcp-aftereffects@${VERSION} already on npm — skipping publish"
-            exit 0
-          fi
-          npm publish --access public
-
-  mcp-registry-publish:
-    name: Publish to MCP Registry
-    needs: npm-publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Install mcp-publisher
         env:
-          GH_TOKEN: ${{ github.token }}
-          # Pinned rather than 'latest' so a bad or malicious upstream release
-          # can't silently enter the publish job. Bump deliberately.
-          MCP_PUBLISHER_VERSION: v1.7.9
-        run: |
-          set -eu
-          mkdir -p "$RUNNER_TEMP/mcp-publisher"
-          gh release download "$MCP_PUBLISHER_VERSION" \
-            --repo modelcontextprotocol/registry \
-            --pattern "mcp-publisher_linux_amd64.tar.gz" \
-            --dir "$RUNNER_TEMP/mcp-publisher"
-          tar -xzf "$RUNNER_TEMP/mcp-publisher/mcp-publisher_linux_amd64.tar.gz" -C "$RUNNER_TEMP/mcp-publisher"
-          echo "$RUNNER_TEMP/mcp-publisher" >> "$GITHUB_PATH"
+          GIT_TERMINAL_PROMPT: "0"
 
-      - name: Wait for npm propagation
-        run: |
-          set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
-          for i in $(seq 1 30); do
-            if OUTPUT="$(npm view "@kumoproductions/mcp-aftereffects@${VERSION}" version 2>&1)"; then
-              echo "npm has version ${VERSION}"
-              exit 0
-            fi
-            # Only a 404 means "not published yet". Anything else — a network
-            # blip, a registry 5xx — is a real fault, and retrying it buries
-            # the cause under five minutes of waiting and a wrong diagnosis.
-            case "$OUTPUT" in
-              *E404*) ;;
-              *)
-                echo "$OUTPUT"
-                echo "::error::npm view failed for a reason other than 404 — see the output above"
-                exit 1
-                ;;
-            esac
-            echo "waiting for npm to expose ${VERSION} (attempt $i)..."
-            [ "$i" -eq 30 ] || sleep 10
-          done
-          echo "::error::npm did not surface ${VERSION} within 5 minutes"
-          exit 1
+      - run: npm ci --ignore-scripts
 
-      - name: Skip if version already on MCP Registry
-        id: registry_check
-        run: |
-          set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
-          URL="https://registry.modelcontextprotocol.io/v0/servers/io.github.kumoproductions%2Fmcp-aftereffects/versions/${VERSION}"
-          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' "$URL")"
-          if [ "$STATUS" = "200" ]; then
-            echo "already published — skipping"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "not yet published (HTTP $STATUS) — proceeding"
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Check (exact pins / typecheck / lint / format / docs drift)
+        run: npm run check
 
-      - name: Login (GitHub OIDC)
-        if: steps.registry_check.outputs.skip != 'true'
-        run: mcp-publisher login github-oidc
+      - name: Test (vitest — e2e suites self-skip without After Effects)
+        run: npm test
 
-      - name: Publish
-        if: steps.registry_check.outputs.skip != 'true'
-        run: mcp-publisher publish
+      - name: Runtime dependency audit
+        run: npm audit --omit=dev
 
-  ghpkg-mirror:
-    name: Mirror to GitHub Packages
-    needs: npm-publish
+  release:
+    name: Build tarball and create GitHub Release
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      packages: write
+      contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@kumoproductions"
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
 
-      - name: Rewrite publishConfig for GitHub Packages
-        run: |
-          node -e "const f='package.json';const fs=require('node:fs');const p=JSON.parse(fs.readFileSync(f,'utf8'));p.publishConfig={access:'public',registry:'https://npm.pkg.github.com'};fs.writeFileSync(f, JSON.stringify(p,null,2)+'\n');"
+      # npm ignores package-lock.json when it installs a package, but it obeys
+      # npm-shrinkwrap.json. Converting the lockfile carries every pinned version
+      # and sha512 integrity hash into the tarball, so `npx <tarball>` installs
+      # exactly the tree CI verified.
+      - name: Convert the lockfile to npm-shrinkwrap.json
+        run: npm shrinkwrap
 
-      - name: Publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pack
+        id: pack
+        run: |
+          set -eu
+          mkdir -p out
+          TARBALL="$(npm pack --ignore-scripts --pack-destination out | tail -n1)"
+          tar -tzf "out/$TARBALL" | grep -qx "package/npm-shrinkwrap.json" \
+            || { echo "::error::npm-shrinkwrap.json is missing from $TARBALL"; exit 1; }
+          (cd out && sha256sum "$TARBALL" > SHA256SUMS)
+          cat out/SHA256SUMS
+          echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes from CHANGELOG.md
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
-          # The scope has to be redirected by config key, not by --registry: the
-          # repo's .npmrc pins @kumoproductions to npmjs, and a scoped registry
-          # setting outranks the flag. With --registry this guard queried npmjs,
-          # always found the version npm-publish had just shipped, and so skipped
-          # the mirror on every release.
-          if npm view "@kumoproductions/mcp-aftereffects@${VERSION}" \
-            --@kumoproductions:registry=https://npm.pkg.github.com version >/dev/null 2>&1; then
-            echo "@kumoproductions/mcp-aftereffects@${VERSION} already on GitHub Packages — skipping"
-            exit 0
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > out/notes.md
+          if ! grep -q '[^[:space:]]' out/notes.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
           fi
-          npm publish --@kumoproductions:registry=https://npm.pkg.github.com
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          set -eu
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $GITHUB_REF_NAME already exists. Release a new version instead of replacing its files."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file out/notes.md \
+            "out/$TARBALL" out/SHA256SUMS

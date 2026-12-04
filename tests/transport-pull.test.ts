@@ -96,13 +96,35 @@ class FakeAgent {
     await fs.rm(this.dir, { recursive: true, force: true });
   }
 
-  async heartbeat(overrides: Record<string, unknown> = {}): Promise<void> {
+  private project: { project: string; projectName: string } | null = null;
+  private writing: Promise<void> = Promise.resolve();
+
+  /** Report this project in every heartbeat from now on, as a real agent does. */
+  async openProject(project: string, projectName: string): Promise<void> {
+    this.project = { project, projectName };
+    await this.heartbeat();
+  }
+
+  /**
+   * Write one heartbeat. `overrides` apply to this write only.
+   *
+   * Writes are queued: the interval tick and a test can both call this, and
+   * two writes sharing the one `.tmp` file would rename it out from under
+   * each other (ENOENT).
+   */
+  heartbeat(overrides: Record<string, unknown> = {}): Promise<void> {
+    const write = this.writing.then(() => this.writeHeartbeat(overrides));
+    this.writing = write.catch(() => {});
+    return write;
+  }
+
+  private async writeHeartbeat(overrides: Record<string, unknown>): Promise<void> {
     const body = JSON.stringify({
       id: this.id,
       idSource: "env",
       aeVersion: "26.3x87",
-      project: null,
-      projectName: null,
+      project: this.project?.project ?? null,
+      projectName: this.project?.projectName ?? null,
       busy: this.busy,
       ts: Date.now(),
       ...overrides,
@@ -230,9 +252,7 @@ describe("pull path", () => {
   it("finds the instance by the project it has open", async () => {
     agent = new FakeAgent(() => "ok");
     await agent.start();
-    await agent.heartbeat({ project: "C:/work/ShotA.aep", projectName: "ShotA.aep" });
-    // Keep the project in later heartbeats too, or the fake's own refresh
-    // would drop it before the transport looks.
+    await agent.openProject("C:/work/ShotA.aep", "ShotA.aep");
     const transport = new FileIpcTransport({
       instance: "shota",
       spawn: recordingSpawn(() => {}).spawn,
@@ -242,9 +262,6 @@ describe("pull path", () => {
       label: "pull_by_project",
       timeoutMs: 2_000,
     });
-    // The fake refreshes without the project after ~300 ms; the transport
-    // resolved before that, or this reads NO_INSTANCE — either way the assertion
-    // below says which.
     expect(res.ok, res.error ?? "").toBe(true);
   });
 

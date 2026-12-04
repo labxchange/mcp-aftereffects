@@ -74,7 +74,7 @@ describe("release-changelog", () => {
       .split("\n")
       .filter((line) => line.startsWith("["));
     expect(defs).toEqual([
-      "[0.2.0]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.2.0",
+      "[0.2.0]: https://github.com/labxchange/mcp-aftereffects/releases/tag/v0.2.0",
       "[0.1.0]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.1.0",
     ]);
   });
@@ -83,7 +83,7 @@ describe("release-changelog", () => {
     const { read } = run(`${HEADER}\n${UNRELEASED}`, stamp);
     expect(
       read().endsWith(
-        "\n[0.2.0]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.2.0\n",
+        "\n[0.2.0]: https://github.com/labxchange/mcp-aftereffects/releases/tag/v0.2.0\n",
       ),
     ).toBe(true);
   });

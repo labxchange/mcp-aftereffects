@@ -1,6 +1,7 @@
 {
-  "name": "@kumoproductions/mcp-aftereffects",
-  "version": "0.3.2",
+  "name": "@labxchange/mcp-aftereffects",
+  "version": "0.3.2-lx.1",
+  "private": true,
   "description": "TypeScript MCP server for Adobe After Effects (Windows & macOS) — project/comp/layer introspection, atomic undo-grouped operations, JSON project export/import, and single-frame rendering via file IPC.",
   "keywords": [
     "adobe",
@@ -13,9 +14,9 @@
     "model-context-protocol",
     "motion-graphics"
   ],
-  "homepage": "https://github.com/kumoproductions/mcp-aftereffects#readme",
+  "homepage": "https://github.com/labxchange/mcp-aftereffects#readme",
   "bugs": {
-    "url": "https://github.com/kumoproductions/mcp-aftereffects/issues"
+    "url": "https://github.com/labxchange/mcp-aftereffects/issues"
   },
   "license": "MIT",
   "author": {
@@ -24,7 +25,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kumoproductions/mcp-aftereffects.git"
+    "url": "git+https://github.com/labxchange/mcp-aftereffects.git"
   },
   "bin": {
     "mcp-aftereffects": "dist/index.js"
@@ -33,15 +34,12 @@
     "dist",
     "jsx",
     "fixtures",
+    "npm-shrinkwrap.json",
     "LICENSE",
     "README.md"
   ],
   "type": "module",
   "main": "dist/index.js",
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
@@ -57,29 +55,30 @@
     "format:check": "oxfmt --check",
     "lint:jsx": "vitest run tests/lint-jsx.test.ts",
     "check:server-json": "node scripts/check-server-json.mjs",
+    "check:exact-deps": "node scripts/check-exact-deps.mjs",
     "docs:tools": "npm run build && node scripts/generate-tools-doc.mjs",
     "docs:tools:check": "npm run build && node scripts/generate-tools-doc.mjs --check",
-    "check": "npm run typecheck && npm run typecheck:test && npm run lint && npm run format:check && npm run lint:jsx && npm run check:server-json && npm run docs:tools:check",
+    "check": "npm run check:exact-deps && npm run typecheck && npm run typecheck:test && npm run lint && npm run format:check && npm run lint:jsx && npm run check:server-json && npm run docs:tools:check",
     "prepare": "lefthook install",
     "prepublishOnly": "npm run build",
     "preversion": "node scripts/release-changelog.mjs --check",
     "version": "node scripts/release-changelog.mjs && node scripts/sync-server-version.mjs && git add CHANGELOG.md server.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.1",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "lefthook": "^2.2.2",
-    "oxfmt": "^0.73.0",
-    "oxlint": "^1.88.0",
-    "rimraf": "^6.1.3",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.12"
+    "@types/node": "24.19.2",
+    "lefthook": "2.2.2",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "rimraf": "6.1.3",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=24.0.0"
   },
-  "mcpName": "io.github.kumoproductions/mcp-aftereffects"
+  "mcpName": "io.github.labxchange/mcp-aftereffects"
 }
