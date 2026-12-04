@@ -10,6 +10,108 @@
 
 English | [日本語](./README.ja.md)
 
+## LabXchange fork: install and safe configuration
+
+This is the LabXchange fork of [kumoproductions/mcp-aftereffects](https://github.com/kumoproductions/mcp-aftereffects). Install it from this repository, not from npm.
+
+> [!WARNING]
+> **Do not use `npx -y @kumoproductions/mcp-aftereffects`.** That command installs the upstream package from npm. npm ignores a published package's `package-lock.json`, so the dependency pins in this fork do not apply. Use the steps below.
+
+### What this fork changes
+
+- Every direct dependency in `package.json` is pinned to an exact version. CI fails if a version range comes back (`scripts/check-exact-deps.mjs`).
+- `package-lock.json` pins every package, direct and transitive, with a sha512 integrity hash. `npm ci` refuses a download that does not match.
+- `.npmrc` sets `save-exact=true`, so `npm install <pkg>` writes an exact version.
+
+### Install
+
+You need Node.js 24 or higher and git. Use a released tag, never `main`.
+
+1. Clone the fork at the release tag:
+
+```bash
+git clone --branch v0.3.2-lx.1 --depth 1 https://github.com/labxchange/mcp-aftereffects.git ~/mcp-aftereffects
+```
+
+2. Install the exact locked packages. `--ignore-scripts` stops install scripts in dependencies from running:
+
+```bash
+cd ~/mcp-aftereffects
+npm ci --ignore-scripts
+```
+
+3. Build the server:
+
+```bash
+npm run build
+```
+
+4. Get the absolute path to the built server. You need it for the configuration below:
+
+```bash
+echo "$PWD/dist/index.js"
+```
+
+On Windows, the path looks like `C:\Users\<you>\mcp-aftereffects\dist\index.js`. Write it with forward slashes or doubled backslashes in JSON.
+
+### Configure Claude Desktop
+
+Add this to the Claude Desktop MCP configuration file. Replace the path with the path from step 4:
+
+```json
+{
+  "mcpServers": {
+    "aftereffects": {
+      "command": "node",
+      "args": ["/Users/<you>/mcp-aftereffects/dist/index.js"],
+      "env": {
+        "AE_MCP_ENABLE_EVAL": "0",
+        "AE_MCP_ALLOW_CATEGORIES": "batch,comp,effect,egp,expression,font,footage,item,keyframe,layer,marker,mask,project,property,render,shape,text,timeline,transform,viewer"
+      }
+    }
+  }
+}
+```
+
+### Configure Claude Code
+
+Claude Code can use the server too. Run this once, with the path from step 4:
+
+```bash
+claude mcp add aftereffects \
+  -e AE_MCP_ENABLE_EVAL=0 \
+  -e AE_MCP_ALLOW_CATEGORIES=batch,comp,effect,egp,expression,font,footage,item,keyframe,layer,marker,mask,project,property,render,shape,text,timeline,transform,viewer \
+  -- node /Users/<you>/mcp-aftereffects/dist/index.js
+```
+
+### What the two settings do
+
+- `AE_MCP_ENABLE_EVAL=0` keeps `eval.run` off. `eval.run` runs any ExtendScript with the full rights of After Effects, including file access and shell commands (`system.callSystem`). The server enables it only for the exact value `1`, so `0` is also the default. Set it explicitly so that a copied configuration cannot turn it on by mistake.
+- `AE_MCP_ALLOW_CATEGORIES` is an allowlist of operation categories for `ae_do` and `batch.run`. The server refuses any operation outside the list and hides it from `ae_catalog`. The list above leaves out these categories:
+
+| Category   | Why it is left out                                                            |
+| ---------- | ----------------------------------------------------------------------------- |
+| `eval`     | Arbitrary ExtendScript (`eval.run`).                                          |
+| `command`  | `command.execute` runs any After Effects menu command by id.                  |
+| `pref`     | `pref.set` and `pref.delete` change After Effects preferences on the machine. |
+| `instance` | `instance.start` and `instance.stop` launch and quit After Effects processes. |
+
+Add a category back only for a task that needs it, and remove it again afterwards.
+
+> [!IMPORTANT]
+> **What the allowlist does not cover.** It applies only to operations sent through `ae_do` and `batch.run`. The dedicated tools `ae_save_project`, `ae_project_import_json`, `ae_project_export_json` and `ae_render_frame` stay available. The last two write files to any path the AI gives, except the IPC mailbox. The `project`, `footage` and `render` categories can also open, import and write files. For audit-only work, set `AE_MCP_READONLY=1` as well: it blocks every change to the project.
+
+### Update the fork
+
+Each update goes through a reviewed pull request.
+
+1. Create a branch from `main`.
+2. Merge the upstream tag you want, or change one dependency with `npm install <pkg>@<exact-version>`.
+3. Read the diff of `package.json` and `package-lock.json`. Check every changed version and `resolved` URL.
+4. Run `npm ci --ignore-scripts`, `npm run build`, `npm test` and `npm audit --omit=dev`.
+5. Open a pull request. After review and merge, create a new tag such as `v0.3.3-lx.1`.
+6. Tell developers to fetch the new tag and repeat the install steps.
+
 An MCP server that enables AI to control Adobe After Effects.
 
 You can connect MCP-compatible clients such as Claude Code or Claude Desktop to a running instance of After Effects, allowing the AI to handle everything from project inspection and editing to rendering.
