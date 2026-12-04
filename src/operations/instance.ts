@@ -24,6 +24,7 @@ import {
   rejectedOutputPath,
   resolveAfterFxPath,
   sanitizeInstanceId,
+  INSTALL_AGENT_COMMAND,
 } from "../config.js";
 import { jsxFail, jsxVal, registerOp } from "../registry.js";
 import type { AeTransport } from "../transport/AeTransport.js";
@@ -44,7 +45,7 @@ import {
 } from "../transport/instances.js";
 import { buildInstanceLaunchPlan } from "../transport/launcher.js";
 
-const INSTALL_CMD = "npx @kumoproductions/mcp-aftereffects install-agent";
+const INSTALL_CMD = INSTALL_AGENT_COMMAND;
 const DEFAULT_START_TIMEOUT_MS = 120_000;
 const DEFAULT_STOP_TIMEOUT_MS = 30_000;
 

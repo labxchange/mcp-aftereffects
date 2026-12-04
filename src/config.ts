@@ -339,6 +339,16 @@ export const AGENT_JSX = path.join(PACKAGE_ROOT, "jsx", "agent.jsx");
 /** Name of the bootstrap stub `install-agent` drops into Scripts/Startup. */
 export const AGENT_STUB_FILENAME = "mcp-aftereffects-agent.jsx";
 
+/**
+ * The command that runs this server's `install-agent`, as hints quote it.
+ *
+ * It names the local entry point instead of an npm package. This build is
+ * installed from a GitHub release tarball and is not on npm, so an
+ * `npx <package> install-agent` hint would run whatever the registry holds
+ * under that name.
+ */
+export const INSTALL_AGENT_COMMAND = `node "${path.join(PACKAGE_ROOT, "dist", "index.js")}" install-agent`;
+
 export const INSTANCE_ID_MAX_LENGTH = 64;
 
 /**

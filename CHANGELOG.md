@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2-lx.1] - 2026-12-04
+
+First LabXchange release, based on upstream 0.3.2.
+
+### Changed
+
+- **Renamed to `@labxchange/mcp-aftereffects` and marked private.** The package is distributed only as a tarball on this repository's GitHub Releases, never on npm. Install hints now print the local `node "<path>/dist/index.js" install-agent` command instead of an `npx` package name.
+- **Exact dependency versions.** Every direct dependency is pinned to an exact version, and CI fails when a version range comes back. The release tarball carries `npm-shrinkwrap.json`, so `npx` installs exactly the reviewed dependency tree, with sha512 integrity checks.
+
+### Security
+
+- Transitive runtime packages under the MCP SDK (`hono`, `@hono/node-server`, `body-parser`, `cross-spawn`, `fast-uri`) are updated to releases that fix known vulnerabilities. `npm audit --omit=dev` reports none.
+
 ## [0.3.2] - 2026-10-16
 
 ### Security
@@ -150,6 +163,7 @@ Initial public release of `@kumoproductions/mcp-aftereffects`.
 
 - Importing a project whose footage is missing can misattribute layer parenting.
 
+[0.3.2-lx.1]: https://github.com/labxchange/mcp-aftereffects/releases/tag/v0.3.2-lx.1
 [0.3.2]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.3.2
 [0.3.1]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.3.1
 [0.3.0]: https://github.com/kumoproductions/mcp-aftereffects/releases/tag/v0.3.0

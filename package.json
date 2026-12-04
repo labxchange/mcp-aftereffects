@@ -1,6 +1,7 @@
 {
-  "name": "@kumoproductions/mcp-aftereffects",
-  "version": "0.3.2",
+  "name": "@labxchange/mcp-aftereffects",
+  "version": "0.3.2-lx.1",
+  "private": true,
   "description": "TypeScript MCP server for Adobe After Effects (Windows & macOS) — project/comp/layer introspection, atomic undo-grouped operations, JSON project export/import, and single-frame rendering via file IPC.",
   "keywords": [
     "adobe",
@@ -13,9 +14,9 @@
     "model-context-protocol",
     "motion-graphics"
   ],
-  "homepage": "https://github.com/kumoproductions/mcp-aftereffects#readme",
+  "homepage": "https://github.com/labxchange/mcp-aftereffects#readme",
   "bugs": {
-    "url": "https://github.com/kumoproductions/mcp-aftereffects/issues"
+    "url": "https://github.com/labxchange/mcp-aftereffects/issues"
   },
   "license": "MIT",
   "author": {
@@ -24,7 +25,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kumoproductions/mcp-aftereffects.git"
+    "url": "git+https://github.com/labxchange/mcp-aftereffects.git"
   },
   "bin": {
     "mcp-aftereffects": "dist/index.js"
@@ -33,15 +34,12 @@
     "dist",
     "jsx",
     "fixtures",
+    "npm-shrinkwrap.json",
     "LICENSE",
     "README.md"
   ],
   "type": "module",
   "main": "dist/index.js",
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
@@ -82,5 +80,5 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "mcpName": "io.github.kumoproductions/mcp-aftereffects"
+  "mcpName": "io.github.labxchange/mcp-aftereffects"
 }

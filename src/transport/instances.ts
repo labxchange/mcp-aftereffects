@@ -17,6 +17,7 @@ import {
   INSTANCE_DIR_SWEEP_MS,
   INSTANCES_DIR,
   sanitizeInstanceId,
+  INSTALL_AGENT_COMMAND,
 } from "../config.js";
 
 /** What jsx/agent.jsx writes. Every field but `id`/`ts` is best-effort. */
@@ -142,7 +143,7 @@ export type TargetResolution =
   | { mode: "error"; message: string; hint: string };
 
 const INSTALL_HINT =
-  "Each instance needs the resident agent: run `npx @kumoproductions/mcp-aftereffects install-agent` " +
+  `Each instance needs the resident agent: run \`${INSTALL_AGENT_COMMAND}\` ` +
   "once per After Effects version, then (re)start After Effects — the agent registers about ten " +
   "seconds after launch. To name an instance, set AE_MCP_INSTANCE in the environment that launches it " +
   "(works with `AfterFX.exe -m`); the server-side AE_MCP_INSTANCE can also name the project file it has open.";
