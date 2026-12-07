@@ -17,26 +17,58 @@ This is the LabXchange fork of [kumoproductions/mcp-aftereffects](https://github
 > [!WARNING]
 > **Do not install the server by package name.** Do not run `npx @kumoproductions/mcp-aftereffects` or `npx @labxchange/mcp-aftereffects`. The first installs the upstream package without this fork's pins. The second asks npm for a name this fork never publishes, so npm could install a package that someone else registered under it. Always use the release URL below.
 
-### What this fork changes
+### First-time setup, step by step
 
-- Every direct dependency is pinned to an exact version. CI fails if a version range comes back (`scripts/check-exact-deps.mjs`).
-- Each release tarball carries `npm-shrinkwrap.json`. This lockfile pins every package, direct and transitive, with a sha512 integrity hash. npm obeys it when it installs the tarball and refuses a download that does not match. npm ignores `package-lock.json` in an installed package, which is why the release uses a shrinkwrap.
-- `package.json` is marked `"private": true`, so `npm publish` refuses to run.
-- Install hints print the local `node "<path>/dist/index.js" install-agent` command, never an npm package name.
+This guide is for anyone, with no coding knowledge needed. It connects the Claude Desktop app to After Effects. It takes about 10 minutes. You do it once per computer.
 
-### Install
+You need:
 
-You need Node.js 24 or higher. Pick a release from the [releases page](https://github.com/labxchange/mcp-aftereffects/releases). The examples use `v0.3.2-lx.1`. The tarball URL for it is:
+- A Mac or Windows computer with After Effects 2024, 2025 or 2026.
+- The Claude Desktop app, signed in. Download it from [claude.ai/download](https://claude.ai/download).
+- Permission to install apps on your computer.
 
-```text
-https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz
+#### Step 1: Install Node.js
+
+Node.js is a free program that runs this connector in the background. You do not use it directly.
+
+1. Go to [nodejs.org](https://nodejs.org).
+2. Download the installer marked **LTS**. The version must be 24 or higher.
+3. Open the installer and accept the default options.
+
+Use the installer from nodejs.org. Claude Desktop may not find a copy of Node.js that was installed in another way, for example with Homebrew.
+
+To check the installation, open **Terminal** (Mac) or **Command Prompt** (Windows). Type this command and press Enter:
+
+```bash
+node -v
 ```
 
-`npx` downloads the tarball the first time the client starts the server, installs the pinned dependencies, and keeps them in its cache.
+The result must start with `v24` or a higher number. If it says "command not found", restart the computer and try again.
 
-#### Claude Desktop
+#### Step 2: Turn on scripting in After Effects
 
-Add this to the Claude Desktop MCP configuration file:
+The connector controls After Effects through scripts. After Effects blocks scripts from writing files until you allow it.
+
+1. Open After Effects.
+2. Open the preferences: **After Effects → Settings → Scripting & Expressions** (Mac), or **Edit → Preferences → Scripting & Expressions** (Windows).
+3. Turn on **Allow Scripts to Write Files and Access Network**.
+4. Click **OK**.
+
+#### Step 3: Open the Claude Desktop configuration file
+
+1. Open the Claude Desktop app.
+2. Open **Settings**. Then click **Developer**.
+3. Click **Edit Config**. A folder opens, with the file `claude_desktop_config.json` selected.
+4. Open that file in a plain text editor: **TextEdit** (Mac) or **Notepad** (Windows).
+
+The file is in one of these places if you need to find it yourself:
+
+- Mac: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+#### Step 4: Add the After Effects connector
+
+If the file is empty, or it contains only `{}`, replace everything in it with the text below. Copy all of it, including the first and last curly brackets.
 
 ```json
 {
@@ -56,6 +88,99 @@ Add this to the Claude Desktop MCP configuration file:
   }
 }
 ```
+
+If the file already has other text, do not delete it. Ask a developer to add the `"aftereffects"` part inside the existing `"mcpServers"` section. A missing comma or bracket stops all connectors from loading.
+
+Do not change the two lines under `"env"`. They are the safety settings. [What the two settings do](#what-the-two-settings-do) explains them.
+
+If TextEdit changes the quotation marks to curly quotes (“ ”), the file breaks. Turn this off in **TextEdit → Settings → Smart quotes**, or ask a developer to check the file.
+
+Save the file and close it.
+
+#### Step 5: Restart Claude Desktop
+
+Quit Claude Desktop completely. Closing the window is not enough.
+
+- Mac: press **Cmd + Q** while Claude is in front.
+- Windows: right-click the Claude icon in the taskbar tray (near the clock) and click **Quit**.
+
+Then open Claude Desktop again. The first start can take a minute, because it downloads the connector.
+
+To check the connection, start a new chat and open the tools menu in the message box. **aftereffects** must be in the list and turned on.
+
+#### Step 6: Try it on a copy of a project
+
+Use a copy of a project for your first tries, not your only copy of real work.
+
+1. In Finder or File Explorer, duplicate an `.aep` file.
+2. Open the copy in After Effects.
+3. In Claude Desktop, start a new chat and type:
+
+```text
+Using the After Effects tools, list the compositions in my open project.
+```
+
+Claude asks permission before it uses a tool for the first time. Click **Allow**.
+
+On a Mac, a window may ask whether Claude can control After Effects. Click **OK**. If you clicked **Don't Allow** by mistake, go to **System Settings → Privacy & Security → Automation** and turn on **Adobe After Effects** under **Claude**.
+
+Claude then shows the list of compositions. The setup is done.
+
+#### Working with Claude in After Effects
+
+- Describe the result you want in plain words. For example: "Fade in the title layer over the first second" or "Point out any problems in this project".
+- Claude makes each change as one undo step. Press **Cmd + Z** (Mac) or **Ctrl + Z** (Windows) in After Effects to undo a change.
+- Claude can render a frame to check its work. Ask it to "show me frame 2 seconds of the main comp".
+- Claude saves only when you ask, but it can save. Save your own work before you start.
+- Do not click in After Effects while Claude is working. Wait for Claude's answer.
+- Claude sends project details, such as composition names, layer names and file paths, to Anthropic like any chat content. Keep this in mind for projects under NDA.
+
+**Review only:** to stop Claude from changing anything, add this line under `"env"`, after the `"AE_MCP_ENABLE_EVAL": "0",` line. Then restart Claude Desktop.
+
+```json
+"AE_MCP_READONLY": "1",
+```
+
+#### If something goes wrong
+
+| What you see                              | What to do                                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **aftereffects** is not in the tools menu | Check step 4 for a missing bracket or comma, or curly quotes. Quit and reopen Claude Desktop.                                                                                        |
+| An error that contains `spawn npx ENOENT` | Claude Desktop cannot find Node.js. Install it from nodejs.org (step 1), then restart the computer.                                                                                  |
+| On Windows, the connector does not start  | In step 4, change `"command": "npx",` to `"command": "cmd",`. Then add `"/c", "npx",` at the start of the `"args"` list, before `"-y",`.                                             |
+| Claude says the request timed out         | Check that After Effects is open with a project, and that step 2 is done. Look for a dialog box in After Effects. It can be hidden behind the main window. Close it, then ask again. |
+| `DIALOG_OPEN`                             | After Effects shows a dialog box, for example about missing files. Close it in After Effects, then ask again.                                                                        |
+| `FORBIDDEN`                               | The safety settings block that action. This is expected. Ask Claude to do it another way, or ask a developer.                                                                        |
+
+Claude Desktop writes a log file for the connector. A developer can read it if the problem continues:
+
+- Mac: `~/Library/Logs/Claude/mcp-server-aftereffects.log`
+- Windows: `%APPDATA%\Claude\logs\mcp-server-aftereffects.log`
+
+#### Update to a new release
+
+When the team announces a new release, open the configuration file again (step 3). In the long URL, change the version in both places, for example `v0.3.2-lx.1` and `0.3.2-lx.1`. Save the file and restart Claude Desktop (step 5).
+
+### What this fork changes
+
+- Every direct dependency is pinned to an exact version. CI fails if a version range comes back (`scripts/check-exact-deps.mjs`).
+- Each release tarball carries `npm-shrinkwrap.json`. This lockfile pins every package, direct and transitive, with a sha512 integrity hash. npm obeys it when it installs the tarball and refuses a download that does not match. npm ignores `package-lock.json` in an installed package, which is why the release uses a shrinkwrap.
+- `package.json` is marked `"private": true`, so `npm publish` refuses to run.
+- Install hints print the local `node "<path>/dist/index.js" install-agent` command, never an npm package name.
+
+### Install (developer reference)
+
+You need Node.js 24 or higher. Pick a release from the [releases page](https://github.com/labxchange/mcp-aftereffects/releases). The examples use `v0.3.2-lx.1`. The tarball URL for it is:
+
+```text
+https://github.com/labxchange/mcp-aftereffects/releases/download/v0.3.2-lx.1/labxchange-mcp-aftereffects-0.3.2-lx.1.tgz
+```
+
+`npx` downloads the tarball the first time the client starts the server, installs the pinned dependencies, and keeps them in its cache.
+
+#### Claude Desktop
+
+Follow [First-time setup, step by step](#first-time-setup-step-by-step), steps 3 to 5.
 
 #### Claude Code
 
